@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGAP PORING — Amaran Tanah Runtuh</title>
+<style>
+  :root{
+    --bg:#0b1118; --card:#141d27; --line:#243140; --txt:#e8eef6; --dim:#93a4b7;
+    --selamat:#16a34a; --perhatian:#eab308; --amaran:#f97316; --bahaya:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:0 0 40px}
+
+  header{padding:14px 18px;background:#0f1720;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+  header .t{font-weight:700;letter-spacing:.5px}
+  header .s{font-size:12px;color:var(--dim)}
+
+  .banner{padding:30px 18px 26px;text-align:center;transition:background .4s}
+  .banner .lvl{font-size:13px;letter-spacing:2px;opacity:.9}
+  .banner h1{margin:6px 0 4px;font-size:38px;line-height:1.05;letter-spacing:.5px}
+  .banner .why{font-size:15px;opacity:.95}
+
+  .msg{margin:16px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1.5}
+  .msg b{display:block;font-size:18px;margin-bottom:6px}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .kpi .k{font-size:12px;color:var(--dim);letter-spacing:.5px}
+  .kpi .v{font-size:22px;font-weight:700;margin-top:4px}
+  .kpi .u{font-size:12px;color:var(--dim);font-weight:400}
+
+  .foot{margin:18px 16px 0;font-size:12px;color:var(--dim);line-height:1.6;text-align:center}
+  .stale{margin:14px 16px 0;padding:14px;border-radius:12px;background:#3b1414;border:1px solid #7f1d1d;font-size:14px}
+  a{color:#7dd3fc}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:middle}
+  .dot.old{background:#ef4444}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="t">SIGAP PORING</div>
+      <div class="s">Sistem Amaran Awal Tanah Runtuh · Lombong Mamut</div>
+    </div>
+    <div class="s"><span id="lamp" class="dot"></span><span id="age">—</span></div>
+  </header>
+
+  <div class="banner" id="banner">
+    <div class="lvl" id="lvl">SEDANG MEMUAT</div>
+    <h1 id="status">...</h1>
+    <div class="why" id="why">mengambil data dari stesen</div>
+  </div>
+
+  <div class="msg" id="msgbox">
+    <b id="msgtitle">Sila tunggu</b>
+    <span id="msgbody">Halaman ini membaca bacaan sensor setiap 10 saat.</span>
+  </div>
+
+  <div class="grid">
+    <div class="kpi"><div class="k">HUJAN</div><div class="v"><span id="rain">—</span> <span class="u">ADC</span></div></div>
+    <div class="kpi"><div class="k">JARAK PERMUKAAN</div><div class="v"><span id="dist">—</span> <span class="u">cm</span></div></div>
+    <div class="kpi"><div class="k">KEMIRINGAN</div><div class="v"><span id="tilt">—</span> <span class="u">darjah</span></div></div>
+    <div class="kpi"><div class="k">ISYARAT STESEN</div><div class="v"><span id="rssi">—</span> <span class="u">dBm</span></div></div>
+  </div>
+
+  <div id="stale" class="stale" style="display:none">
+    <b>Data tidak dikemas kini lebih 3 minit.</b><br>
+    Ini mungkin bermakna stesen kehilangan kuasa, isyarat LoRa terputus, atau tiada Internet di pondok. Jangan anggap keadaan selamat hanya kerana halaman ini senyap — hubungi petugas.
+  </div>
+
+  <div class="foot">
+    Data daripada penerima di pondok jaga · dikemas kini setiap 10 saat<br>
+    Sumber: <span id="src">stesen sensor LoRa</span> · Paket diterima: <span id="pkt">0</span><br>
+    Peringatan rasmi tetap daripada pihak sekolah / JKR.
+  </div>
+</div>
+
+<script>
+const GIST_RAW = "https://gist.githubusercontent.com/MWafi89/effd25a3e915cbceed642ffbd2bf6a49/raw/status.json";
+
+const LEVELS = [
+  {n:"SELAMAT",   c:"var(--selamat)",   s:"Tiada ancaman dikesan",
+   t:"Teruskan aktiviti seperti biasa",
+   b:"Sistem memantau hujan, pergerakan tanah dan kemiringan secara berterusan. Jangan ubah kedudukan stesen sensor."},
+  {n:"PERHATIAN", c:"var(--perhatian)", s:"Hujan dikesan",
+   t:"Bersedia, pantau keadaan",
+   b:"Hujan boleh melemahkan cerun. Elakkan berada di bawah cerun. Dengar arahan guru bertugas."},
+  {n:"AMARAN",    c:"var(--amaran)",    s:"Pergerakan tanah dikesan",
+   t:"Bersiap untuk berpindah",
+   b:"Tanah mula bergerak atau cerun condong. Jauhkan diri dari kawasan cerun dan laluan air. Tunggu arahan berpindah."},
+  {n:"BAHAYA",    c:"var(--bahaya)",    s:"Ancaman tanah runtuh",
+   t:"BERPINDAH SEGERA",
+   b:"Tinggalkan kawasan cerun dan lombong dengan segera. Bergerak ke arah bertentangan, jangan melintangi aliran lumpur. Hubungi 999 / JKR."}
+];
+
+function el(id){return document.getElementById(id)}
+
+function render(d){
+  const lv = LEVELS[(d.tahap|0)] || LEVELS[0];
+  const b = el("banner");
+  b.style.background = lv.c;
+  b.style.color = (d.tahap === 1) ? "#1a1500" : "#fff";
+  el("lvl").textContent = "TAHAP " + (d.tahap|0);
+  el("status").textContent = lv.n;
+  el("why").textContent = d.sebab ? d.sebab : lv.s;
+  el("msgtitle").textContent = lv.t;
+  el("msgbody").textContent = lv.b;
+  el("rain").textContent = d.hujan;
+  el("dist").textContent = (d.jarak ?? 0).toFixed ? d.jarak.toFixed(1) : d.jarak;
+  el("tilt").textContent = (d.tilt ?? 0).toFixed ? d.tilt.toFixed(1) : d.tilt;
+  el("rssi").textContent = d.rssi;
+  el("pkt").textContent = d.pkt;
+
+  const umur = d.umur_s;
+  el("age").textContent = (umur === undefined) ? "—" : (umur + "s lalu");
+  const lamp = el("lamp");
+  lamp.className = "dot" + ((umur > 180 || umur === undefined) ? " old" : "");
+  el("stale").style.display = (umur > 180 || umur === undefined) ? "block" : "none";
+}
+
+async function tick(){
+  try{
+    const r = await fetch(GIST_RAW + "?t=" + Date.now(), {cache:"no-store"});
+    const d = await r.json();
+    render(d);
+  }catch(e){
+    el("lvl").textContent = "TIDAK DAPAT DATA";
+    el("why").textContent = "semak sambungan internet";
+    el("stale").style.display = "block";
+  }
+}
+tick();
+setInterval(tick, 10000);
+</script>
+</body>
+</html>
